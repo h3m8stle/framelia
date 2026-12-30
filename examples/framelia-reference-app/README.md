@@ -44,10 +44,11 @@ Optional. Set `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET` and/or `GOOGLE_CLIENT_ID
 
 Playwright config creates `playwright/.auth/user.json` through a real signup/login flow. Auth state is ignored by Git. `.env.e2e` contains `PORT` and `E2E_*` credentials; app secrets and database URL remain in `.env`. `FIGMA_ACCESS_TOKEN` is only needed once, locally, to pin or refresh a Figma baseline (see "Figma-to-web" below) -- never at test-run time. Projects are separate:
 
-> **Fresh checkout:** `e2e/specs/figma.spec.ts` belongs to the `unauthenticated` project, so
-> `pnpm test`, `pnpm test:unauth` and `pnpm test:e2e` include it. Pinned baselines live under
+> **Fresh checkout:** `e2e/specs/figma.spec.ts` belongs to the `unauthenticated` project and
+> `e2e/specs/figma-authenticated.spec.ts` to the `authenticated` one, so `pnpm test`,
+> `pnpm test:unauth` and `pnpm test:e2e` include Figma tests. Pinned baselines live under
 > the gitignored `.framelia/baselines/`, so until you pin them once (see "Pin the baseline
-> once" below) those two Figma tests fail with `PINNED_BASELINE_MISSING`. That is intentional:
+> once" below) those Figma tests fail with `PINNED_BASELINE_MISSING`. That is intentional:
 > a missing baseline fails loudly instead of being skipped. `pnpm test:web` and `pnpm test:auth`
 > do not depend on it. Playwright runs headed (`headless: false`), so a display-less CI runner
 > needs a virtual display.
@@ -74,17 +75,24 @@ pnpm test
 
 ## Figma-to-web: one contract-driven flow
 
-`.framelia/contracts/login.desktop/visual-contract.json` and
-`.framelia/contracts/login.mobile/visual-contract.json` are the authored contracts for
-the login page: one file per contract id (the current one-contract-per-file
-convention), each holding its target route, Figma baseline, viewport, render scale,
+`.framelia/contracts/<contract-id>/visual-contract.json` holds the authored contracts:
+`login.desktop` and `login.mobile` (idle login page), `login.errors` (its inline-error state)
+and `app.mobile-menu` (the signed-in app's mobile navigation dialog). There is one file per
+contract id (the current one-contract-per-file convention), each holding its target route, Figma baseline, viewport, render scale,
 scope, and comparison thresholds. Edit these files -- or re-author with
 `framelia contract create`/`refresh-baseline` -- when the design changes; no package
 script or test duplicates their Figma IDs. `framelia.config.ts`'s `contracts` glob
 (`.framelia/contracts/**/visual-contract.json`) is how every `framelia` command
-(`contract list`, `check`, `done-gate`) discovers them; `figma.spec.ts` lists the same two files explicitly.
+(`contract list`, `check`, `done-gate`) discovers them; the two Figma specs list the same files explicitly.
 
-`e2e/specs/figma.spec.ts` calls `defineFigmaTests` once, passing both contract files.
+`e2e/specs/figma.spec.ts` calls `defineFigmaTests` twice: once with the two idle login
+contracts, whose `prepare()` only navigates, and once with `login.errors`, whose `prepare()`
+submits the empty form and waits until both inline field errors are shown. The state a
+contract needs is reached by the spec's own page object, never by a contract option.
+`e2e/specs/figma-authenticated.spec.ts` does the same for `app.mobile-menu`: it runs in the
+`authenticated` project with its saved session, and its `prepare()` opens the navigation
+dialog. That contract has `region` scope, so only the dialog is compared, and it masks the
+signed-in user's initials, name and email.
 It registers one Playwright test per contract, fanned across every configured project;
 each test reconciles the contract's own viewport/deviceScaleFactor against the page,
 runs `prepare()` (navigates to the contract's target), then captures, compares, and
@@ -158,8 +166,7 @@ token with access to `q2MZbYDBibNKYDm7ESfvKF`).
 against whichever Figma node the _last locally pinned_ snapshot already points to (see
 `contract-refresh-baseline.ts`'s own `readPinnedBaseline` call), which is exactly the
 thing missing on a fresh clone. Use `contract create --force` instead, passing the same
-file key and node ids these two contracts were originally authored against (also
-recorded in `scripts/consumer-smoke/visual-contract.json`'s legacy-format fixture):
+file key and node ids these contracts were originally authored against:
 
 ```bash
 FIGMA_ACCESS_TOKEN=... pnpm framelia contract create \
@@ -173,10 +180,35 @@ FIGMA_ACCESS_TOKEN=... pnpm framelia contract create \
   --file-key q2MZbYDBibNKYDm7ESfvKF --node-id 6007:4421 \
   --viewport custom --viewport-name mobile --viewport-width 356 --viewport-height 728 \
   --scope page --page-reason "Baseline node represents complete page."
+
+FIGMA_ACCESS_TOKEN=... pnpm framelia contract create \
+  --contract-id login.errors --force --name "Desktop errors" --target-path /login \
+  --file-key q2MZbYDBibNKYDm7ESfvKF --node-id 6090:28 \
+  --viewport custom --viewport-name desktop --viewport-width 1196 --viewport-height 796 \
+  --scope page --page-reason "Baseline node is the complete login page with inline errors."
+
+FIGMA_ACCESS_TOKEN=... pnpm framelia contract create \
+  --contract-id app.mobile-menu --force --name "Mobile menu" --target-path /app \
+  --file-key q2MZbYDBibNKYDm7ESfvKF --node-id 6007:4890 \
+  --viewport custom --viewport-name mobile --viewport-width 356 --viewport-height 663 \
+  --scope region --selector '[data-slot="sidebar"][data-mobile="true"]' \
+  --region-width 260 --region-height 663
+```
+
+`contract create` has no flag for `projects` or `masks`. When a contract is authored for the
+first time, add them to its file by hand: `"projects": ["unauthenticated"]` for the login
+contracts, and for `app.mobile-menu`:
+
+```json
+"projects": ["authenticated"],
+"masks": [
+  { "selector": "[data-testid=sidebar-user-initials]", "reason": "Signed-in test user." },
+  { "selector": "[data-testid=sidebar-user-identity]", "reason": "Signed-in test user." }
+]
 ```
 
 `--force` rewrites `name`, `target`, `viewport`, `scope` and the baseline from the flags and
-bumps `revision`, but keeps the existing `profileOverrides` and `projects`. The
+bumps `revision`, but keeps the existing `profileOverrides`, `projects` and `masks`. The
 `snapshotDigest` only changes if the Figma content changed.
 
 **After that first pin exists locally**, re-run the same design later with the
@@ -186,6 +218,8 @@ already pinned, so it needs no `--file-key`/`--node-id`:
 ```bash
 FIGMA_ACCESS_TOKEN=... pnpm framelia contract refresh-baseline --contract login.desktop
 FIGMA_ACCESS_TOKEN=... pnpm framelia contract refresh-baseline --contract login.mobile
+FIGMA_ACCESS_TOKEN=... pnpm framelia contract refresh-baseline --contract login.errors
+FIGMA_ACCESS_TOKEN=... pnpm framelia contract refresh-baseline --contract app.mobile-menu
 ```
 
 Do this whenever the Figma design changes.

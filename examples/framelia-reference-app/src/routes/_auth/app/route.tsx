@@ -5,7 +5,7 @@ import {
   FolderKanbanIcon,
   HomeIcon,
   SearchIcon,
-  Settings2Icon,
+  SettingsIcon,
   UsersIcon,
 } from "lucide-react";
 import type { CSSProperties } from "react";
@@ -56,7 +56,7 @@ function AppLayout() {
       count: 6,
     },
     { label: "Team", icon: UsersIcon, to: "/app", active: false },
-    { label: "Settings", icon: Settings2Icon, to: "/app/settings", active: activeSettings },
+    { label: "Settings", icon: SettingsIcon, to: "/app/settings", active: activeSettings },
   ] as const;
 
   return (
@@ -86,14 +86,19 @@ function AppLayout() {
                         isActive={item.active}
                         className={cn(
                           index === 1 ? "h-10" : "h-9",
-                          "gap-3 rounded-lg px-2.5 text-sm text-[#6b7280] hover:bg-[#f3f4f6] hover:text-[#0f1729] data-active:bg-[#f3f4f6] data-active:text-[#0f1729]",
+                          "gap-3 rounded-[8px] px-2.5 text-sm text-[#6b7280] hover:bg-[#f3f4f6] hover:text-[#0f1729] data-active:bg-[#f3f4f6] data-active:text-[#0f1729]",
                         )}
                       >
-                        <Icon className="size-4" strokeWidth={2} />
+                        <Icon
+                          size={16}
+                          className={cn(item.active && "text-[#2463eb]")}
+                          strokeWidth={2}
+                          absoluteStrokeWidth
+                        />
                         <span>{item.label}</span>
                       </SidebarMenuButton>
                       {"count" in item && item.count ? (
-                        <SidebarMenuBadge className="top-2 right-2 h-6 min-w-6 rounded-full bg-[#f3f4f6] px-0 text-[11px] text-[#6b7280]">
+                        <SidebarMenuBadge className="top-2! right-2.5 h-6 min-w-0 rounded-full bg-[#f3f4f6] px-2 pt-[7px] text-[11px] leading-5 text-[#6b7280]">
                           {item.count}
                         </SidebarMenuBadge>
                       ) : null}
@@ -107,12 +112,15 @@ function AppLayout() {
         <SidebarFooter className="border-t border-[#e5e7eb] p-3">
           <button
             type="button"
-            className="flex h-[54px] w-full items-center gap-2.5 rounded-lg border border-[#e5e7eb] bg-white px-2 text-left"
+            className="flex h-[54px] w-full items-center gap-2.5 rounded-[8px] border border-[#e5e7eb] bg-white px-2 text-left"
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#2463eb]/10 text-xs font-semibold text-[#2463eb]">
+            <span
+              data-testid="sidebar-user-initials"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#2463eb]/10 text-xs font-semibold text-[#2463eb]"
+            >
               {initials}
             </span>
-            <span className="grid h-9 min-w-0 flex-1">
+            <span data-testid="sidebar-user-identity" className="grid h-9 min-w-0 flex-1">
               <strong className="truncate text-sm leading-5 font-medium text-[#0f1729]">
                 {user?.name ?? "Ada Lovelace"}
               </strong>
@@ -120,7 +128,12 @@ function AppLayout() {
                 {user?.email ?? "ada@company.com"}
               </small>
             </span>
-            <ChevronsUpDownIcon className="size-4 shrink-0 text-[#6b7280]" strokeWidth={2} />
+            <ChevronsUpDownIcon
+              size={16}
+              className="shrink-0 text-[#6b7280]"
+              strokeWidth={2}
+              absoluteStrokeWidth
+            />
           </button>
         </SidebarFooter>
       </Sidebar>

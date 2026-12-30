@@ -36,7 +36,7 @@ export default defineConfig({
     },
     {
       name: "authenticated",
-      testMatch: /e2e\/specs\/authenticated\.spec\.ts/,
+      testMatch: /e2e\/specs\/(?:authenticated|figma-authenticated)\.spec\.ts/,
       dependencies: ["setup"],
       use: { ...devices["Desktop Chrome"], storageState: authFile },
     },
