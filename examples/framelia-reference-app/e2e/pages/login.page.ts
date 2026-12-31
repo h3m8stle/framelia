@@ -29,16 +29,12 @@ export class LoginPage extends BasePage {
 
   /** Submits the empty form and waits until both inline field errors are shown. */
   async submitEmptyForm() {
-    // Before hydration a click submits the form natively and reloads the page with a query
-    // string. Let the scripts load first, and retry in case hydration is still pending.
-    await this.page.waitForLoadState("networkidle");
-    await expect(async () => {
-      await this.submitButton.click();
-      await expect(this.fieldErrors).toHaveText(
-        ["That email address looks incomplete.", "Password must be at least 8 characters."],
-        { timeout: 1_000 },
-      );
-    }).toPass({ timeout: 15_000 });
+    // The button is disabled until hydration, so the click waits for the submit handler.
+    await this.submitButton.click();
+    await expect(this.fieldErrors).toHaveText([
+      "That email address looks incomplete.",
+      "Password must be at least 8 characters.",
+    ]);
   }
 
   async login(email: string, password: string) {

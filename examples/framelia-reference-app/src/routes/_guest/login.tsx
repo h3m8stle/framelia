@@ -1,6 +1,6 @@
 import { SiGithub, SiGoogle } from "@icons-pack/react-simple-icons";
 import { useMutation } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
 import { CircleAlertIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -47,6 +47,9 @@ const INVALID_INPUT_CLASS =
 
 function LoginForm() {
   const { redirectUrl } = Route.useRouteContext();
+  // Until React handles submit, the browser would send the form itself. Keep the button
+  // disabled so that cannot happen, and use POST so a password can never end up in the URL.
+  const hydrated = useHydrated();
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const clearFieldError = (field: keyof FieldErrors) =>
@@ -103,7 +106,7 @@ function LoginForm() {
       </div>
 
       <div className="rounded-[14px] border-0 bg-transparent p-0 shadow-none md:border md:border-[#e5e7eb] md:bg-white md:p-8 md:shadow-[0_8px_12px_rgba(255,255,255,1),0_1px_1px_rgba(255,255,255,1)]">
-        <form className="flex flex-col" noValidate onSubmit={handleSubmit}>
+        <form className="flex flex-col" method="post" noValidate onSubmit={handleSubmit}>
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <label
@@ -192,8 +195,11 @@ function LoginForm() {
 
           <Button
             type="submit"
-            className="mt-5 h-11 w-full rounded-lg bg-[#2463eb] px-4 py-3 text-sm leading-5 font-medium text-white shadow-[0_1px_1px_rgba(0,0,0,0.05)] hover:bg-[#1d56d4]"
-            disabled={isPending}
+            className={cn(
+              "mt-5 h-11 w-full rounded-lg bg-[#2463eb] px-4 py-3 text-sm leading-5 font-medium text-white shadow-[0_1px_1px_rgba(0,0,0,0.05)] hover:bg-[#1d56d4]",
+              !hydrated && "disabled:opacity-100",
+            )}
+            disabled={!hydrated || isPending}
           >
             {isPending && <LoaderCircleIcon className="animate-spin" />}
             {isPending ? "Signing in..." : "Sign in"}
