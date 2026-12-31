@@ -12,8 +12,8 @@ allowBuilds:
 # to its own core package. Scoped to that project's own dependency only --
 # an unscoped override would also hijack apps/dashboard's real vite@^8.
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@0.2.9
-  vite-plus: 0.2.9
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vite-plus: 1.12.0
 
 overrides:
   esbuild: 0.28.1
@@ -34,8 +34,6 @@ auditConfig:
   ignoreGhsas:
     # examples/framelia-reference-app is a generated consumer app that is never published.
     - GHSA-qx66-fv34-fjm8 # @tanstack/react-start, @tanstack/start-server-core
-    - GHSA-965c-763c-88jm # better-auth
-    - GHSA-r4xp-prcw-77qf # better-auth
     - GHSA-p6vx-979v-rg4c # seroval
     - GHSA-jp82-f5mq-hwhp # seroval
     - GHSA-97r2-qh9m-474h # seroval
@@ -49,4 +47,3 @@ auditConfig:
     - GHSA-5gmw-xhrv-c9v3 # tinypool, exact-pinned by oxfmt (formatter)
     - GHSA-85c8-ppgw-ccpr # tinypool, exact-pinned by oxfmt (formatter)
     - GHSA-mrhx-c7xc-m3w5 # zod 3.x via @stryker-mutator/core (mutation testing); no 3.x fix
-    - GHSA-587h-7wmj-h5pm # vite-plus, pinned by the pnpm catalog for the examples toolchain
