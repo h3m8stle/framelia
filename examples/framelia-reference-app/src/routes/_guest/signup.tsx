@@ -1,6 +1,6 @@
 import { SiGithub, SiGoogle } from "@icons-pack/react-simple-icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useHydrated, useNavigate } from "@tanstack/react-router";
 import { CheckIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -10,6 +10,7 @@ import { Input } from "#/components/ui/input.tsx";
 import { toast } from "#/components/ui/toast.tsx";
 import { authClient } from "#/lib/auth/auth-client.ts";
 import { authQueryOptions } from "#/lib/auth/queries.ts";
+import { cn } from "#/lib/utils.ts";
 
 export const Route = createFileRoute("/_guest/signup")({
   component: SignupForm,
@@ -19,6 +20,9 @@ function SignupForm() {
   const { redirectUrl } = Route.useRouteContext();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  // Until React handles submit, the browser would send the form itself. Keep the button
+  // disabled so that cannot happen, and use POST so a password can never end up in the URL.
+  const hydrated = useHydrated();
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -107,7 +111,7 @@ function SignupForm() {
       </div>
 
       <div className="rounded-[14px] border-0 bg-transparent p-0 shadow-none md:border md:border-[#e5e7eb] md:bg-white md:p-8 md:shadow-[0_8px_12px_rgba(255,255,255,1),0_1px_1px_rgba(255,255,255,1)]">
-        <form className="flex flex-col" onSubmit={handleSubmit}>
+        <form className="flex flex-col" method="post" onSubmit={handleSubmit}>
           <div className="flex flex-col gap-4">
             <label
               className="flex h-[70px] flex-col gap-1.5 text-sm leading-5 font-medium text-[#0f1729]"
@@ -258,8 +262,11 @@ function SignupForm() {
 
           <Button
             type="submit"
-            className="mt-5 h-11 w-full rounded-lg bg-[#2463eb] px-4 py-3 text-sm leading-5 font-medium text-white shadow-[0_1px_1px_rgba(0,0,0,0.05)] hover:bg-[#1d56d4]"
-            disabled={isPending}
+            className={cn(
+              "mt-5 h-11 w-full rounded-lg bg-[#2463eb] px-4 py-3 text-sm leading-5 font-medium text-white shadow-[0_1px_1px_rgba(0,0,0,0.05)] hover:bg-[#1d56d4]",
+              !hydrated && "disabled:opacity-100",
+            )}
+            disabled={!hydrated || isPending}
           >
             {isPending && <LoaderCircleIcon className="animate-spin" />}
             {isPending ? "Creating..." : "Create account"}

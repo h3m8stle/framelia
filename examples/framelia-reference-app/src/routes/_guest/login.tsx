@@ -1,7 +1,7 @@
 import { SiGithub, SiGoogle } from "@icons-pack/react-simple-icons";
 import { useMutation } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { EyeIcon, EyeOffIcon, LoaderCircleIcon } from "lucide-react";
+import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
+import { CircleAlertIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon } from "lucide-react";
 import { useState } from "react";
 
 import { SignInSocialButton } from "#/components/sign-in-social-button.tsx";
@@ -9,14 +9,51 @@ import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { toast } from "#/components/ui/toast.tsx";
 import { authClient } from "#/lib/auth/auth-client.ts";
+import { cn } from "#/lib/utils.ts";
 
 export const Route = createFileRoute("/_guest/login")({
   component: LoginForm,
 });
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 8;
+
+type FieldErrors = { email?: string; password?: string };
+
+function validateCredentials(email: string, password: string): FieldErrors {
+  const errors: FieldErrors = {};
+  if (!EMAIL_PATTERN.test(email)) errors.email = "That email address looks incomplete.";
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    errors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+  }
+  return errors;
+}
+
+function FieldError({ id, message }: { id: string; message: string }) {
+  return (
+    <p
+      id={id}
+      role="alert"
+      className="flex h-4 items-center gap-1 text-xs leading-4 font-medium text-[#dc2828]"
+    >
+      <CircleAlertIcon aria-hidden className="size-3.5 shrink-0" />
+      {message}
+    </p>
+  );
+}
+
+const INVALID_INPUT_CLASS =
+  "aria-invalid:border-[#dc2828] aria-invalid:ring-0 aria-invalid:focus-visible:ring-[#dc2828]/20";
+
 function LoginForm() {
   const { redirectUrl } = Route.useRouteContext();
+  // Until React handles submit, the browser would send the form itself. Keep the button
+  // disabled so that cannot happen, and use POST so a password can never end up in the URL.
+  const hydrated = useHydrated();
   const [showPassword, setShowPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const clearFieldError = (field: keyof FieldErrors) =>
+    setFieldErrors((errors) => (errors[field] ? { ...errors, [field]: undefined } : errors));
 
   const { mutate: emailLoginMutate, isPending } = useMutation({
     mutationFn: async (data: { email: string; password: string }) =>
@@ -41,12 +78,15 @@ function LoginForm() {
     if (isPending) return;
 
     const formData = new FormData(event.currentTarget);
-    const email = formData.get("email");
+    const rawEmail = formData.get("email");
     const password = formData.get("password");
 
-    if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
-      return;
-    }
+    if (typeof rawEmail !== "string" || typeof password !== "string") return;
+
+    const email = rawEmail.trim();
+    const errors = validateCredentials(email, password);
+    setFieldErrors(errors);
+    if (errors.email || errors.password) return;
 
     emailLoginMutate({ email, password });
   };
@@ -66,60 +106,80 @@ function LoginForm() {
       </div>
 
       <div className="rounded-[14px] border-0 bg-transparent p-0 shadow-none md:border md:border-[#e5e7eb] md:bg-white md:p-8 md:shadow-[0_8px_12px_rgba(255,255,255,1),0_1px_1px_rgba(255,255,255,1)]">
-        <form className="flex flex-col" onSubmit={handleSubmit}>
+        <form className="flex flex-col" method="post" noValidate onSubmit={handleSubmit}>
           <div className="flex flex-col gap-4">
-            <label
-              className="flex h-[70px] flex-col gap-1.5 text-sm leading-5 font-medium text-[#0f1729]"
-              htmlFor="email"
-            >
-              Email
-              <Input
-                data-testid="login-email"
-                id="email"
-                name="email"
-                type="email"
-                aria-label="Email"
-                placeholder="you@company.com"
-                readOnly={isPending}
-                required
-                className="h-11 rounded-lg border-[#e5e7eb] bg-white px-[15px] py-[11px] text-sm leading-5 text-[#0f1729] shadow-none placeholder:text-[#9ca3af] focus-visible:border-[#2463eb] focus-visible:ring-[#2463eb]/20"
-              />
-            </label>
-
-            <div className="flex h-[70px] flex-col gap-1.5">
-              <div className="flex h-5 items-center justify-between text-sm leading-5 font-medium">
-                <label className="text-[#0f1729]" htmlFor="password">
-                  Password
-                </label>
-                <button type="button" className="text-[#2463eb] hover:underline">
-                  Forgot password?
-                </button>
-              </div>
-              <div className="relative">
+            <div className="flex flex-col gap-2">
+              <label
+                className="flex h-[70px] flex-col gap-1.5 text-sm leading-5 font-medium text-[#0f1729]"
+                htmlFor="email"
+              >
+                Email
                 <Input
-                  data-testid="login-password"
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  aria-label="Password"
-                  placeholder="••••••••"
+                  data-testid="login-email"
+                  id="email"
+                  name="email"
+                  type="email"
+                  aria-label="Email"
+                  placeholder="you@company.com"
                   readOnly={isPending}
                   required
-                  className="h-11 rounded-lg border-[#e5e7eb] bg-white px-[15px] py-[11px] pr-12 text-sm leading-5 text-[#0f1729] shadow-none placeholder:text-[#9ca3af] focus-visible:border-[#2463eb] focus-visible:ring-[#2463eb]/20"
-                />
-                <button
-                  type="button"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute top-1.5 right-1 flex size-8 items-center justify-center rounded-md text-[#6b7280] hover:bg-[#f3f4f6]"
-                  onClick={() => setShowPassword((visible) => !visible)}
-                >
-                  {showPassword ? (
-                    <EyeOffIcon className="size-4" />
-                  ) : (
-                    <EyeIcon className="size-4" />
+                  aria-invalid={fieldErrors.email ? true : undefined}
+                  aria-describedby={fieldErrors.email ? "email-error" : undefined}
+                  onChange={() => clearFieldError("email")}
+                  className={cn(
+                    "h-11 rounded-lg border-[#e5e7eb] bg-white px-[15px] py-[11px] text-sm leading-5 text-[#0f1729] shadow-none placeholder:text-[#9ca3af] focus-visible:border-[#2463eb] focus-visible:ring-[#2463eb]/20",
+                    INVALID_INPUT_CLASS,
                   )}
-                </button>
+                />
+              </label>
+              {fieldErrors.email && <FieldError id="email-error" message={fieldErrors.email} />}
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <div className="flex h-[70px] flex-col gap-1.5">
+                <div className="flex h-5 items-center justify-between text-sm leading-5 font-medium">
+                  <label className="text-[#0f1729]" htmlFor="password">
+                    Password
+                  </label>
+                  <button type="button" className="text-[#2463eb] hover:underline">
+                    Forgot password?
+                  </button>
+                </div>
+                <div className="relative">
+                  <Input
+                    data-testid="login-password"
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    aria-label="Password"
+                    placeholder="••••••••"
+                    readOnly={isPending}
+                    required
+                    aria-invalid={fieldErrors.password ? true : undefined}
+                    aria-describedby={fieldErrors.password ? "password-error" : undefined}
+                    onChange={() => clearFieldError("password")}
+                    className={cn(
+                      "h-11 rounded-lg border-[#e5e7eb] bg-white px-[15px] py-[11px] pr-12 text-sm leading-5 text-[#0f1729] shadow-none placeholder:text-[#9ca3af] focus-visible:border-[#2463eb] focus-visible:ring-[#2463eb]/20",
+                      INVALID_INPUT_CLASS,
+                    )}
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute top-1.5 right-1 flex size-8 items-center justify-center rounded-md text-[#6b7280] hover:bg-[#f3f4f6]"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                  >
+                    {showPassword ? (
+                      <EyeOffIcon className="size-4" />
+                    ) : (
+                      <EyeIcon className="size-4" />
+                    )}
+                  </button>
+                </div>
               </div>
+              {fieldErrors.password && (
+                <FieldError id="password-error" message={fieldErrors.password} />
+              )}
             </div>
           </div>
 
@@ -135,8 +195,11 @@ function LoginForm() {
 
           <Button
             type="submit"
-            className="mt-5 h-11 w-full rounded-lg bg-[#2463eb] px-4 py-3 text-sm leading-5 font-medium text-white shadow-[0_1px_1px_rgba(0,0,0,0.05)] hover:bg-[#1d56d4]"
-            disabled={isPending}
+            className={cn(
+              "mt-5 h-11 w-full rounded-lg bg-[#2463eb] px-4 py-3 text-sm leading-5 font-medium text-white shadow-[0_1px_1px_rgba(0,0,0,0.05)] hover:bg-[#1d56d4]",
+              !hydrated && "disabled:opacity-100",
+            )}
+            disabled={!hydrated || isPending}
           >
             {isPending && <LoaderCircleIcon className="animate-spin" />}
             {isPending ? "Signing in..." : "Sign in"}
