@@ -4,7 +4,7 @@ import { devtools } from "@tanstack/devtools-vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
-import { defineConfig, lazyPlugins } from "vite-plus";
+import { defineConfig, lazyPlugins, type PluginOption } from "vite-plus";
 
 import { version } from "./package.json";
 
@@ -85,9 +85,21 @@ export default defineConfig(({ mode }) => ({
 
       "jsx-a11y/prefer-tag-over-role": "off",
 
-      // Experimental:
-      // https://oxc.rs/docs/guide/usage/linter/rules/react/react-compiler.html
-      "react/react-compiler": "warn",
+      // React Compiler diagnostics, one rule per category:
+      // https://react.dev/reference/eslint-plugin-react-hooks
+      "react/error-boundaries": "warn",
+      "react/globals": "warn",
+      "react/immutability": "warn",
+      "react/incompatible-library": "warn",
+      "react/preserve-manual-memoization": "warn",
+      "react/purity": "warn",
+      "react/refs": "warn",
+      "react/set-state-in-effect": "warn",
+      "react/set-state-in-render": "warn",
+      "react/static-components": "warn",
+      "react/unsupported-syntax": "warn",
+      "react/use-memo": "warn",
+      "react/void-use-memo": "warn",
 
       "eslint-tanstack-router/create-route-property-order": "warn",
     },
@@ -123,9 +135,11 @@ export default defineConfig(({ mode }) => ({
           nitro(),
           viteReact(),
           // https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#react-compiler
+          // vite-plus bundles its own copy of the rolldown types, and TypeScript gives up comparing
+          // that copy with the one this plugin imports ("Excessive stack depth").
           babel({
             presets: [reactCompilerPreset()],
-          }),
+          }) as PluginOption,
           tailwindcss(),
         ],
   ),
