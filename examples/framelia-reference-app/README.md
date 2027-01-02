@@ -50,8 +50,7 @@ Playwright config creates `playwright/.auth/user.json` through a real signup/log
 > the gitignored `.framelia/baselines/`, so until you pin them once (see "Pin the baseline
 > once" below) those Figma tests fail with `PINNED_BASELINE_MISSING`. That is intentional:
 > a missing baseline fails loudly instead of being skipped. `pnpm test:web` and `pnpm test:auth`
-> do not depend on it. Playwright runs headed (`headless: false`), so a display-less CI runner
-> needs a virtual display.
+> do not depend on it. Playwright runs headless; pass `--headed` to watch the browser.
 
 ```bash
 pnpm test:unauth

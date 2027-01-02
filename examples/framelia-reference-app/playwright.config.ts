@@ -21,7 +21,7 @@ export default defineConfig({
   use: {
     baseURL,
     trace: "retain-on-failure",
-    headless: false,
+    headless: true,
   },
   projects: [
     {

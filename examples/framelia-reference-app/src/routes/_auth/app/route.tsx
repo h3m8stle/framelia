@@ -98,7 +98,7 @@ function AppLayout() {
                         <span>{item.label}</span>
                       </SidebarMenuButton>
                       {"count" in item && item.count ? (
-                        <SidebarMenuBadge className="top-2! right-2.5 h-6 min-w-0 rounded-full bg-[#f3f4f6] px-2 pt-[7px] text-[11px] leading-5 text-[#6b7280]">
+                        <SidebarMenuBadge className="top-2! right-2.5 h-6 min-w-0 rounded-full bg-[#f3f4f6] px-2 text-[11px] leading-5 text-[#6b7280]">
                           {item.count}
                         </SidebarMenuBadge>
                       ) : null}
